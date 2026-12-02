@@ -214,7 +214,7 @@ export default function PaginaProductos() {
           />
           <Campo
             nombre="porcentajeIva"
-            etiqueta="IVA (%)"
+            etiqueta="IVA (%) - opcional"
             valor={datos.porcentajeIva}
             error={errores.porcentajeIva}
             alCambiar={cambiarCampo}
@@ -222,7 +222,7 @@ export default function PaginaProductos() {
           />
           <Campo
             nombre="porcentajeConsumo"
-            etiqueta="Impuesto al consumo (%)"
+            etiqueta="Impuesto al consumo (%) - opcional"
             valor={datos.porcentajeConsumo}
             error={errores.porcentajeConsumo}
             alCambiar={cambiarCampo}

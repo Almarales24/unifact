@@ -40,12 +40,24 @@ export function FacturaImprimible({ factura }: { factura: Factura }) {
       </ul>
 
       <dl className="mt-2 grid grid-cols-2 gap-1 border-t border-dashed border-texto-suave pt-2">
-        <dt>Subtotal</dt>
-        <dd className="text-right">{formatearPesos(factura.totales.subtotal)}</dd>
-        <dt>IVA</dt>
-        <dd className="text-right">{formatearPesos(factura.totales.iva)}</dd>
-        <dt>Imp. al consumo</dt>
-        <dd className="text-right">{formatearPesos(factura.totales.impuestoAlConsumo)}</dd>
+        {(factura.totales.iva > 0 || factura.totales.impuestoAlConsumo > 0) && (
+          <>
+            <dt>Subtotal</dt>
+            <dd className="text-right">{formatearPesos(factura.totales.subtotal)}</dd>
+          </>
+        )}
+        {factura.totales.iva > 0 && (
+          <>
+            <dt>IVA</dt>
+            <dd className="text-right">{formatearPesos(factura.totales.iva)}</dd>
+          </>
+        )}
+        {factura.totales.impuestoAlConsumo > 0 && (
+          <>
+            <dt>Imp. al consumo</dt>
+            <dd className="text-right">{formatearPesos(factura.totales.impuestoAlConsumo)}</dd>
+          </>
+        )}
         <dt className="font-bold">TOTAL</dt>
         <dd className="text-right font-bold">{formatearPesos(factura.totales.total)}</dd>
       </dl>

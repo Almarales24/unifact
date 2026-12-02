@@ -20,6 +20,7 @@ export type ResultadoDeValidacion =
   | { valido: false; errores: ErroresDeProducto };
 
 // Valores sugeridos: confirma los porcentajes de impuestos con un contador.
+// Impuestos opcionales: el vendedor ya fija el precio final. Déjalos en 0 si no aplican.
 export const datosVacios: DatosDelProducto = {
   codigoDeBarras: "",
   nombre: "",
@@ -27,8 +28,8 @@ export const datosVacios: DatosDelProducto = {
   gradoAlcoholico: "",
   costo: "",
   precioDeVenta: "",
-  porcentajeIva: "19",
-  porcentajeConsumo: "10",
+  porcentajeIva: "0",
+  porcentajeConsumo: "0",
   stockInicial: "0",
   stockMinimo: "5",
 };

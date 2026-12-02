@@ -236,7 +236,10 @@ export default function PaginaVentas() {
                 <div>
                   <p className="font-semibold">{producto.nombre}</p>
                   <p className="text-sm text-texto-suave">
-                    {formatearPesos(producto.precioDeVenta)} c/u, antes de impuestos
+                    {formatearPesos(producto.precioDeVenta)} c/u
+                    {producto.porcentajeIva > 0 || producto.porcentajeConsumo > 0
+                      ? ", más impuestos"
+                      : ""}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -266,12 +269,24 @@ export default function PaginaVentas() {
         )}
 
         <dl className="mt-4 grid grid-cols-2 gap-1">
-          <dt>Subtotal</dt>
-          <dd className="text-right">{formatearPesos(totales.subtotal)}</dd>
-          <dt>IVA</dt>
-          <dd className="text-right">{formatearPesos(totales.iva)}</dd>
-          <dt>Impuesto al consumo</dt>
-          <dd className="text-right">{formatearPesos(totales.impuestoAlConsumo)}</dd>
+          {(totales.iva > 0 || totales.impuestoAlConsumo > 0) && (
+            <>
+              <dt>Subtotal</dt>
+              <dd className="text-right">{formatearPesos(totales.subtotal)}</dd>
+            </>
+          )}
+          {totales.iva > 0 && (
+            <>
+              <dt>IVA</dt>
+              <dd className="text-right">{formatearPesos(totales.iva)}</dd>
+            </>
+          )}
+          {totales.impuestoAlConsumo > 0 && (
+            <>
+              <dt>Impuesto al consumo</dt>
+              <dd className="text-right">{formatearPesos(totales.impuestoAlConsumo)}</dd>
+            </>
+          )}
           <dt className="text-xl font-bold">Total</dt>
           <dd className="text-right text-xl font-bold text-primario">
             {formatearPesos(totales.total)}
