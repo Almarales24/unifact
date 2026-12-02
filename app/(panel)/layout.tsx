@@ -3,6 +3,7 @@ import { BarraSuperior } from "@/componentes/BarraSuperior";
 import { MenuLateral } from "@/componentes/MenuLateral";
 import { datosDelNegocio } from "@/librerias/datosDelNegocio";
 import { nombresDeRoles, opcionesPorRol, rolTemporal } from "@/librerias/roles";
+import ProtectorDeRuta from "@/componentes/ProtectorDeRuta";
 
 // Valor temporal: se reemplaza por el usuario real cuando se conecte el inicio de sesión.
 const nombreDeUsuarioTemporal = "Usuario de prueba";
@@ -58,7 +59,9 @@ export default function DisposicionDelPanel({
 
       <div className="flex min-w-0 flex-1 flex-col">
         <BarraSuperior />
-        <main className="flex-1 p-6">{children}</main>
+  <main className="flex-1 p-6">
+  <ProtectorDeRuta rol={rolTemporal}>{children}</ProtectorDeRuta>
+  </main>
       </div>
     </div>
   );

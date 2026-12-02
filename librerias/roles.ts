@@ -28,3 +28,17 @@ export const opcionesPorRol: Record<Rol, OpcionDeMenu[]> = {
 
 // Valor temporal: se reemplaza por el rol real cuando se conecte Supabase.
 export const rolTemporal: Rol = "dueno";
+
+const seccionesConocidas = new Set(
+  Object.values(opcionesPorRol).flatMap((opciones) => opciones.map((opcion) => opcion.ruta))
+);
+
+function primeraSeccion(ruta: string): string {
+  return "/" + (ruta.split("/")[1] ?? "");
+}
+
+export function puedeEntrar(rol: Rol, ruta: string): boolean {
+  const seccion = primeraSeccion(ruta);
+  if (!seccionesConocidas.has(seccion)) return true; // ruta desconocida: Next muestra 404
+  return opcionesPorRol[rol].some((opcion) => opcion.ruta === seccion);
+}

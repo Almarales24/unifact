@@ -2,12 +2,13 @@
   "name": "unifact",
   "version": "0.1.0",
   "private": true,
-  "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "lint": "eslint"
-  },
+"scripts": {
+  "dev": "next dev",
+  "build": "next build",
+  "start": "next start",
+  "lint": "eslint",
+  "prepare": "git config core.hooksPath .githooks || exit 0"
+},
   "dependencies": {
     "next": "16.4.6",
     "react": "19.3.0",
