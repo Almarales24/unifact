@@ -3,24 +3,34 @@
 import { useState } from "react";
 import { FacturaImprimible } from "@/componentes/FacturaImprimible";
 import { PanelDePagos } from "@/componentes/PanelDePagos";
-import { productosDePrueba } from "@/librerias/productosDePrueba";
+import { useCatalogo } from "@/librerias/catalogo";
 import { calcularTotales, formatearPesos } from "@/librerias/impuestos";
 import { resumirPagos } from "@/librerias/pagos";
+import {
+  buscarTurnoAbierto,
+  registrarVentaEnTurno,
+  useTurnosDeCaja,
+} from "@/librerias/turnosDeCaja";
 import type { Factura } from "@/tipos/factura";
 import type { LineaDeVenta, Producto } from "@/tipos/producto";
 import type { MedioDePago, Pago } from "@/tipos/pago";
 
 export default function PaginaVentas() {
+  const turnos = useTurnosDeCaja();
+  const productos = useCatalogo()?.productos ?? [];
   const [busqueda, setBusqueda] = useState("");
   const [lineas, setLineas] = useState<LineaDeVenta[]>([]);
   const [aviso, setAviso] = useState("");
+  const [errorAlCerrar, setErrorAlCerrar] = useState("");
   const [pagos, setPagos] = useState<Pago[]>([]);
   const [esMayorDeEdad, setEsMayorDeEdad] = useState(false);
   const [facturaEmitida, setFacturaEmitida] = useState<Factura | null>(null);
 
+  const hayCajaAbierta = turnos !== null && buscarTurnoAbierto(turnos) !== undefined;
+
   const textoBuscado = busqueda.trim().toLowerCase();
   const coincidencias = textoBuscado
-    ? productosDePrueba.filter((producto) =>
+    ? productos.filter((producto) =>
         producto.nombre.toLowerCase().includes(textoBuscado)
       )
     : [];
@@ -29,6 +39,7 @@ export default function PaginaVentas() {
   const resumen = resumirPagos(pagos, totales.total);
 
   const motivosPendientes: string[] = [];
+  if (!hayCajaAbierta) motivosPendientes.push("Abre la caja antes de vender (opción Caja del menú).");
   if (lineas.length === 0) motivosPendientes.push("Agrega al menos un producto.");
   if (!esMayorDeEdad) motivosPendientes.push("Confirma que el cliente es mayor de edad.");
   if (lineas.length > 0 && resumen.faltante > 0)
@@ -70,7 +81,7 @@ export default function PaginaVentas() {
     const texto = busqueda.trim();
     if (!texto) return;
 
-    const porCodigo = productosDePrueba.find(
+    const porCodigo = productos.find(
       (producto) => producto.codigoDeBarras === texto
     );
     if (porCodigo) {
@@ -96,13 +107,37 @@ export default function PaginaVentas() {
     setPagos((actuales) => actuales.filter((pago) => pago.id !== id));
   }
 
+  function sumarPagosDe(medio: MedioDePago): number {
+    return pagos
+      .filter((pago) => pago.medio === medio)
+      .reduce((suma, pago) => suma + pago.monto, 0);
+  }
+
   function cerrarVenta() {
     if (!puedeCerrar) return;
 
     // Número temporal: el consecutivo real lo dará Supabase.
+    const numero = `TEMP-${String(Date.now()).slice(-6)}`;
+    const fechaIso = new Date().toISOString();
+
+    const registrada = registrarVentaEnTurno({
+      numeroDeFactura: numero,
+      fechaIso,
+      total: totales.total,
+      efectivo: sumarPagosDe("efectivo") - resumen.cambio,
+      tarjeta: sumarPagosDe("tarjeta"),
+      transferencia: sumarPagosDe("transferencia"),
+    });
+
+    if (!registrada) {
+      setErrorAlCerrar("No se pudo registrar la venta en la caja. Revisa que la caja esté abierta.");
+      return;
+    }
+
+    setErrorAlCerrar("");
     setFacturaEmitida({
-      numero: `TEMP-${String(Date.now()).slice(-6)}`,
-      fechaIso: new Date().toISOString(),
+      numero,
+      fechaIso,
       lineas,
       totales,
       pagos,
@@ -275,6 +310,12 @@ export default function PaginaVentas() {
         >
           Cerrar venta
         </button>
+
+        {errorAlCerrar && (
+          <p role="alert" className="mt-2 text-sm text-peligro">
+            {errorAlCerrar}
+          </p>
+        )}
 
         {!puedeCerrar && (
           <ul id="motivos-pendientes" className="mt-2 list-disc pl-6 text-sm text-texto-suave">
