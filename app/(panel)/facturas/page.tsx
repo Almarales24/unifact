@@ -54,8 +54,13 @@ export default function PaginaFacturas() {
             return;
         }
 
-        if (!anularFactura(seleccionada.numero, motivo, devolverInventario)) {
-            setError("No se pudo anular la factura. Intenta de nuevo.");
+const resultado = anularFactura(seleccionada.numero, motivo, devolverInventario);
+        if (!resultado.ok) {
+setError(
+                resultado.causa === "sin-caja"
+                    ? "Abre la caja antes de anular: esta factura se pagó en efectivo y hay que descontarlo de la caja."
+                    : "No se pudo anular la factura. Intenta de nuevo."
+            );
             return;
         }
 

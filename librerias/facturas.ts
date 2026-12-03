@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { ajustarExistencias } from "@/librerias/catalogo";
+import { hayTurnoAbierto, registrarReintegroEnTurno } from "@/librerias/turnosDeCaja";
 import type { Factura } from "@/tipos/factura";
 
 // Almacenamiento temporal en el navegador: se reemplaza por Supabase.
@@ -56,17 +57,40 @@ export function guardarFactura(factura: Factura): boolean {
     return guardar([factura, ...convertir(leerTexto())]);
 }
 
-// Marca la factura como anulada (no se borra) y, si se pide, devuelve las unidades al inventario.
+// Dinero que el cliente pagó de verdad por la factura (el cambio ya está descontado del efectivo).
+function montosPagados(factura: Factura) {
+    const sumar = (medio: string) =>
+        factura.pagos.filter((pago) => pago.medio === medio).reduce((suma, pago) => suma + pago.monto, 0);
+
+    const efectivo = Math.max(0, sumar("efectivo") - factura.cambio);
+    const tarjeta = sumar("tarjeta");
+    const transferencia = sumar("transferencia");
+    return { efectivo, tarjeta, transferencia, total: efectivo + tarjeta + transferencia };
+}
+
+export type ResultadoDeAnulacion =
+    | { ok: true }
+    | { ok: false; causa: "datos" | "sin-caja" | "error" };
+
+// Marca la factura como anulada (no se borra), devuelve las unidades al inventario si se pide
+// y descuenta de la caja abierta el dinero que se devuelve al cliente.
 export function anularFactura(
     numero: string,
     motivo: string,
     devolverAlInventario: boolean
-): boolean {
+): ResultadoDeAnulacion {
     const facturas = convertir(leerTexto());
     const factura = facturas.find((item) => item.numero === numero);
     const motivoLimpio = motivo.trim();
 
-    if (!factura || factura.anulacion || motivoLimpio.length < 5) return false;
+    if (!factura || factura.anulacion || motivoLimpio.length < 5) {
+        return { ok: false, causa: "datos" };
+    }
+
+    const montos = montosPagados(factura);
+    if (montos.efectivo > 0 && !hayTurnoAbierto()) {
+        return { ok: false, causa: "sin-caja" };
+    }
 
     if (devolverAlInventario) {
         for (const { producto, cantidad } of factura.lineas) {
@@ -76,19 +100,32 @@ export function anularFactura(
                 cantidad,
                 `Anulación de la factura ${numero}`
             );
-            if (!devuelto) return false;
+            if (!devuelto) return { ok: false, causa: "error" };
         }
+    }
+
+    const fechaIso = new Date().toISOString();
+
+    if (montos.total > 0) {
+        registrarReintegroEnTurno({
+            numeroDeFactura: numero,
+            fechaIso,
+            motivo: motivoLimpio,
+            ...montos,
+        });
     }
 
     const anulada: Factura = {
         ...factura,
         anulacion: {
-            fechaIso: new Date().toISOString(),
+            fechaIso,
             motivo: motivoLimpio,
             usuario: "Pendiente (se registra con el inicio de sesión real)",
             devolvioInventario: devolverAlInventario,
         },
     };
 
-    return guardar(facturas.map((item) => (item.numero === numero ? anulada : item)));
+    return guardar(facturas.map((item) => (item.numero === numero ? anulada : item)))
+        ? { ok: true }
+        : { ok: false, causa: "error" };
 }
