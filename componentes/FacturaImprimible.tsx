@@ -15,7 +15,16 @@ export function FacturaImprimible({ factura }: { factura: Factura }) {
       aria-label={`Factura ${factura.numero}`}
       className="zona-de-impresion mx-auto w-full max-w-sm rounded-xl border border-borde bg-superficie p-4 font-mono text-sm"
     >
-      <header className="text-center">
+{factura.anulacion && (
+    <div
+        role="alert"
+        className="mb-3 rounded border-2 border-peligro p-2 text-center font-bold text-peligro"
+    >
+        <p>FACTURA ANULADA</p>
+        <p className="text-xs font-normal">Motivo: {factura.anulacion.motivo}</p>
+    </div>
+)}
+<header className="text-center">
         <p className="text-base font-bold">{datosDelNegocio.nombre}</p>
         <p>NIT {datosDelNegocio.nit}</p>
         <p>{datosDelNegocio.direccion}</p>
