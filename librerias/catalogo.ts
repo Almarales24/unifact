@@ -1,19 +1,23 @@
 import { useMemo, useSyncExternalStore } from "react";
 import { productosDePrueba } from "@/librerias/productosDePrueba";
+import type { MovimientoDeInventario, TipoDeAjuste } from "@/tipos/inventario";
 import type { CambioDePrecio, Producto } from "@/tipos/producto";
 
 // Almacenamiento temporal en el navegador: se reemplaza por Supabase.
 const CLAVE_DE_ALMACEN = "unifact.catalogo";
+const USUARIO_PENDIENTE = "Pendiente (se registra con el inicio de sesión real)";
 const oyentes = new Set<() => void>();
 
 export type EstadoDelCatalogo = {
   productos: Producto[];
   cambiosDePrecio: CambioDePrecio[];
+  movimientos: MovimientoDeInventario[];
 };
 
 const TEXTO_INICIAL = JSON.stringify({
   productos: productosDePrueba,
   cambiosDePrecio: [],
+  movimientos: [],
 } satisfies EstadoDelCatalogo);
 
 function suscribirse(oyente: () => void) {
@@ -43,9 +47,10 @@ function convertir(texto: string): EstadoDelCatalogo {
     return {
       productos: Array.isArray(datos?.productos) ? datos.productos : [],
       cambiosDePrecio: Array.isArray(datos?.cambiosDePrecio) ? datos.cambiosDePrecio : [],
+      movimientos: Array.isArray(datos?.movimientos) ? datos.movimientos : [],
     };
   } catch {
-    return { productos: [], cambiosDePrecio: [] };
+    return { productos: [], cambiosDePrecio: [], movimientos: [] };
   }
 }
 
@@ -91,13 +96,13 @@ export function guardarProducto(producto: Producto): boolean {
             precioAnterior: anterior.precioDeVenta,
             precioNuevo: producto.precioDeVenta,
             fechaIso: new Date().toISOString(),
-            usuario: "Pendiente (se registra con el inicio de sesión real)",
+            usuario: USUARIO_PENDIENTE,
           },
           ...estado.cambiosDePrecio,
         ]
       : estado.cambiosDePrecio;
 
-  return guardar({ productos, cambiosDePrecio });
+  return guardar({ ...estado, productos, cambiosDePrecio });
 }
 
 type SalidaDeProducto = { codigoDeBarras: string; cantidad: number };
@@ -129,4 +134,40 @@ export function reponerExistencias(salidas: SalidaDeProducto[]): boolean {
   });
 
   return guardar({ ...estado, productos });
+}
+
+// Suma o resta existencias a mano y deja el movimiento registrado (RNF-03).
+export function ajustarExistencias(
+  codigoDeBarras: string,
+  tipo: TipoDeAjuste,
+  cantidad: number,
+  motivo: string
+): boolean {
+  if (!Number.isInteger(cantidad) || cantidad <= 0) return false;
+
+  const estado = convertir(leerTexto());
+  const producto = estado.productos.find((item) => item.codigoDeBarras === codigoDeBarras);
+  if (!producto) return false;
+
+  const despues =
+    tipo === "entrada" ? producto.stockActual + cantidad : producto.stockActual - cantidad;
+  if (despues < 0) return false;
+
+  const movimiento: MovimientoDeInventario = {
+    codigoDeBarras,
+    nombre: producto.nombre,
+    tipo,
+    cantidad,
+    motivo: motivo.trim(),
+    existenciasAntes: producto.stockActual,
+    existenciasDespues: despues,
+    fechaIso: new Date().toISOString(),
+    usuario: USUARIO_PENDIENTE,
+  };
+
+  const productos = estado.productos.map((item) =>
+    item.codigoDeBarras === codigoDeBarras ? { ...item, stockActual: despues } : item
+  );
+
+  return guardar({ ...estado, productos, movimientos: [movimiento, ...estado.movimientos] });
 }
