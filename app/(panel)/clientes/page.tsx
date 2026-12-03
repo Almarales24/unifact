@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { nombresDeDocumentos, type Cliente, type TipoDeDocumento } from "@/tipos/cliente";
+import { nombresDeDocumentos, type TipoDeDocumento } from "@/tipos/cliente";
+import { agregarCliente, quitarClientePorId, useClientes } from "@/librerias/clientes";
 import {
     limpiarDocumento,
     validarCliente,
@@ -12,7 +13,7 @@ import { rolTemporal, type Rol } from "@/librerias/roles";
 const claseDeCampo = "min-h-12 rounded-lg border border-texto-suave bg-superficie px-3";
 
 export default function PaginaClientes() {
-    const [clientes, setClientes] = useState<Cliente[]>([]);
+    const clientesGuardados = useClientes();
     const [tipoDeDocumento, setTipoDeDocumento] = useState<TipoDeDocumento>("cedula");
     const [numeroDeDocumento, setNumeroDeDocumento] = useState("");
     const [nombre, setNombre] = useState("");
@@ -20,7 +21,10 @@ export default function PaginaClientes() {
     const [autoriza, setAutoriza] = useState(false);
     const [errores, setErrores] = useState<ErroresDeCliente>({});
     const [mensaje, setMensaje] = useState("");
+    const [errorAlGuardar, setErrorAlGuardar] = useState("");
     const [busqueda, setBusqueda] = useState("");
+
+    const clientes = clientesGuardados ?? [];
 
     // Solo el dueño puede quitar clientes (real: lo exigirá el servidor).
     const puedeQuitar = (rolTemporal as Rol) === "dueno";
@@ -37,6 +41,7 @@ export default function PaginaClientes() {
     function manejarEnvio(evento: React.FormEvent<HTMLFormElement>) {
         evento.preventDefault();
         setMensaje("");
+        setErrorAlGuardar("");
 
         const erroresEncontrados = validarCliente(
             {
@@ -51,16 +56,19 @@ export default function PaginaClientes() {
         setErrores(erroresEncontrados);
         if (Object.keys(erroresEncontrados).length > 0) return;
 
-        setClientes((actuales) => [
-            ...actuales,
-            {
-                id: crypto.randomUUID(),
-                tipoDeDocumento,
-                numeroDeDocumento: limpiarDocumento(numeroDeDocumento),
-                nombre: nombre.trim(),
-                correo: correo.trim(),
-            },
-        ]);
+        const guardado = agregarCliente({
+            id: crypto.randomUUID(),
+            tipoDeDocumento,
+            numeroDeDocumento: limpiarDocumento(numeroDeDocumento),
+            nombre: nombre.trim(),
+            correo: correo.trim(),
+        });
+
+        if (!guardado) {
+            setErrorAlGuardar("No se pudo guardar el cliente. Intenta de nuevo.");
+            return;
+        }
+
         setNumeroDeDocumento("");
         setNombre("");
         setCorreo("");
@@ -70,8 +78,17 @@ export default function PaginaClientes() {
 
     function quitarCliente(id: string) {
         if (!puedeQuitar) return;
-        setClientes((actuales) => actuales.filter((cliente) => cliente.id !== id));
+        quitarClientePorId(id);
         setMensaje("");
+    }
+
+    if (clientesGuardados === null) {
+        return (
+            <>
+                <h1 className="text-3xl font-bold">Clientes</h1>
+                <p className="mt-4 text-texto-suave">Cargando…</p>
+            </>
+        );
     }
 
     return (
@@ -184,3 +201,82 @@ export default function PaginaClientes() {
                         />
                         El cliente autoriza el tratamiento de sus datos personales para facturar (Ley 1581
                         de 2012)
+                    </label>
+                    {errores.autorizaTratamientoDeDatos && (
+                        <p id="error-autorizacion" role="alert" className="text-sm text-peligro">
+                            {errores.autorizaTratamientoDeDatos}
+                        </p>
+                    )}
+                </div>
+
+                <button
+                    type="submit"
+                    className="min-h-12 rounded-lg bg-primario px-6 font-semibold text-primario-texto"
+                >
+                    Guardar cliente
+                </button>
+
+                {mensaje && (
+                    <p role="status" className="font-semibold text-exito">
+                        {mensaje}
+                    </p>
+                )}
+                {errorAlGuardar && (
+                    <p role="alert" className="font-semibold text-peligro">
+                        {errorAlGuardar}
+                    </p>
+                )}
+            </form>
+
+            <section className="mt-6 rounded-xl border border-borde bg-superficie p-4">
+                <h2 className="text-xl font-bold">Clientes guardados</h2>
+
+                <div className="mt-3 flex flex-col gap-1">
+                    <label htmlFor="buscar-cliente" className="font-semibold">
+                        Buscar por nombre o documento
+                    </label>
+                    <input
+                        id="buscar-cliente"
+                        type="text"
+                        value={busqueda}
+                        onChange={(evento) => setBusqueda(evento.target.value)}
+                        className={claseDeCampo}
+                    />
+                </div>
+
+                {clientes.length === 0 ? (
+                    <p className="mt-3 text-texto-suave">Aún no hay clientes guardados.</p>
+                ) : clientesVisibles.length === 0 ? (
+                    <p className="mt-3 text-texto-suave">Ningún cliente coincide con la búsqueda.</p>
+                ) : (
+                    <ul className="mt-3 flex flex-col gap-3">
+                        {clientesVisibles.map((cliente) => (
+                            <li
+                                key={cliente.id}
+                                className="flex flex-wrap items-center justify-between gap-2 border-b border-borde pb-3"
+                            >
+                                <div>
+                                    <p className="font-semibold">{cliente.nombre}</p>
+                                    <p className="text-sm text-texto-suave">
+                                        {nombresDeDocumentos[cliente.tipoDeDocumento]}{" "}
+                                        {cliente.numeroDeDocumento} · {cliente.correo}
+                                    </p>
+                                </div>
+                                {puedeQuitar && (
+                                    <button
+                                        type="button"
+                                        onClick={() => quitarCliente(cliente.id)}
+                                        aria-label={`Quitar a ${cliente.nombre}`}
+                                        className="min-h-12 rounded-lg border border-borde px-4"
+                                    >
+                                        Quitar
+                                    </button>
+                                )}
+                            </li>
+                        ))}
+                    </ul>
+                )}
+            </section>
+        </>
+    );
+}
