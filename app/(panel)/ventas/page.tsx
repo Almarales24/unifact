@@ -5,6 +5,7 @@ import { FacturaImprimible } from "@/componentes/FacturaImprimible";
 import { PanelDePagos } from "@/componentes/PanelDePagos";
 import { descontarExistencias, reponerExistencias, useCatalogo } from "@/librerias/catalogo";
 import { calcularTotales, formatearPesos } from "@/librerias/impuestos";
+import { guardarFactura } from "@/librerias/facturas";
 import { resumirPagos } from "@/librerias/pagos";
 import {
   buscarTurnoAbierto,
@@ -169,15 +170,17 @@ export default function PaginaVentas() {
       return;
     }
 
-    setErrorAlCerrar("");
-    setFacturaEmitida({
+    const factura: Factura = {
       numero,
       fechaIso,
       lineas,
       totales,
       pagos,
       cambio: resumen.cambio,
-    });
+    };
+    guardarFactura(factura);
+    setErrorAlCerrar("");
+    setFacturaEmitida(factura);
     setLineas([]);
     setPagos([]);
     setEsMayorDeEdad(false);
