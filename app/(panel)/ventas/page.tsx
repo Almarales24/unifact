@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { FacturaImprimible } from "@/componentes/FacturaImprimible";
 import { PanelDePagos } from "@/componentes/PanelDePagos";
-import { useCatalogo } from "@/librerias/catalogo";
+import { descontarExistencias, reponerExistencias, useCatalogo } from "@/librerias/catalogo";
 import { calcularTotales, formatearPesos } from "@/librerias/impuestos";
 import { resumirPagos } from "@/librerias/pagos";
 import {
@@ -28,6 +28,10 @@ export default function PaginaVentas() {
 
   const hayCajaAbierta = turnos !== null && buscarTurnoAbierto(turnos) !== undefined;
 
+  function existenciasDe(codigoDeBarras: string): number {
+    return productos.find((producto) => producto.codigoDeBarras === codigoDeBarras)?.stockActual ?? 0;
+  }
+
   const textoBuscado = busqueda.trim().toLowerCase();
   const coincidencias = textoBuscado
     ? productos.filter((producto) =>
@@ -49,6 +53,20 @@ export default function PaginaVentas() {
   const puedeCerrar = motivosPendientes.length === 0;
 
   function agregarProducto(producto: Producto) {
+    const disponibles = existenciasDe(producto.codigoDeBarras);
+    const enLaVenta =
+      lineas.find((linea) => linea.producto.codigoDeBarras === producto.codigoDeBarras)?.cantidad ?? 0;
+
+    if (enLaVenta >= disponibles) {
+      setAviso(
+        disponibles === 0
+          ? `${producto.nombre} está agotado.`
+          : `Solo hay ${disponibles} unidades de ${producto.nombre}.`
+      );
+      setBusqueda("");
+      return;
+    }
+
     setLineas((actuales) => {
       const existente = actuales.find(
         (linea) => linea.producto.codigoDeBarras === producto.codigoDeBarras
@@ -65,6 +83,12 @@ export default function PaginaVentas() {
   }
 
   function cambiarCantidad(codigoDeBarras: string, cambio: number) {
+    if (cambio > 0) {
+      const actual =
+        lineas.find((linea) => linea.producto.codigoDeBarras === codigoDeBarras)?.cantidad ?? 0;
+      if (actual + cambio > existenciasDe(codigoDeBarras)) return;
+    }
+
     setLineas((actuales) =>
       actuales
         .map((linea) =>
@@ -120,6 +144,16 @@ export default function PaginaVentas() {
     const numero = `TEMP-${String(Date.now()).slice(-6)}`;
     const fechaIso = new Date().toISOString();
 
+    const salidas = lineas.map((linea) => ({
+      codigoDeBarras: linea.producto.codigoDeBarras,
+      cantidad: linea.cantidad,
+    }));
+
+    if (!descontarExistencias(salidas)) {
+      setErrorAlCerrar("No hay existencias suficientes de algún producto. Revisa las cantidades.");
+      return;
+    }
+
     const registrada = registrarVentaEnTurno({
       numeroDeFactura: numero,
       fechaIso,
@@ -130,6 +164,7 @@ export default function PaginaVentas() {
     });
 
     if (!registrada) {
+      reponerExistencias(salidas);
       setErrorAlCerrar("No se pudo registrar la venta en la caja. Revisa que la caja esté abierta.");
       return;
     }
@@ -209,11 +244,12 @@ export default function PaginaVentas() {
               <button
                 type="button"
                 onClick={() => agregarProducto(producto)}
-                className="flex min-h-12 w-full items-center justify-between rounded-lg border border-borde bg-superficie px-4 text-left hover:bg-fondo"
+                disabled={producto.stockActual <= 0}
+                className="flex min-h-12 w-full items-center justify-between rounded-lg border border-borde bg-superficie px-4 text-left hover:bg-fondo disabled:opacity-50"
               >
                 <span>{producto.nombre}</span>
                 <span className="font-semibold">
-                  {formatearPesos(producto.precioDeVenta)}
+                  {producto.stockActual <= 0 ? "Agotado" : formatearPesos(producto.precioDeVenta)}
                 </span>
               </button>
             </li>
@@ -258,7 +294,8 @@ export default function PaginaVentas() {
                     type="button"
                     aria-label={`Agregar una unidad de ${producto.nombre}`}
                     onClick={() => cambiarCantidad(producto.codigoDeBarras, 1)}
-                    className="min-h-12 min-w-12 rounded-lg border border-borde font-bold"
+                    disabled={cantidad >= existenciasDe(producto.codigoDeBarras)}
+                    className="min-h-12 min-w-12 rounded-lg border border-borde font-bold disabled:opacity-50"
                   >
                     +
                   </button>

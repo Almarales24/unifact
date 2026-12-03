@@ -99,3 +99,34 @@ export function guardarProducto(producto: Producto): boolean {
 
   return guardar({ productos, cambiosDePrecio });
 }
+
+type SalidaDeProducto = { codigoDeBarras: string; cantidad: number };
+
+// Descuenta las unidades vendidas. Si algún producto no tiene suficientes, no cambia nada.
+export function descontarExistencias(salidas: SalidaDeProducto[]): boolean {
+  const estado = convertir(leerTexto());
+
+  for (const { codigoDeBarras, cantidad } of salidas) {
+    const producto = estado.productos.find((item) => item.codigoDeBarras === codigoDeBarras);
+    if (!producto || producto.stockActual < cantidad) return false;
+  }
+
+  const productos = estado.productos.map((producto) => {
+    const salida = salidas.find((item) => item.codigoDeBarras === producto.codigoDeBarras);
+    return salida ? { ...producto, stockActual: producto.stockActual - salida.cantidad } : producto;
+  });
+
+  return guardar({ ...estado, productos });
+}
+
+// Devuelve las unidades al inventario (si la venta no se pudo registrar).
+export function reponerExistencias(salidas: SalidaDeProducto[]): boolean {
+  const estado = convertir(leerTexto());
+
+  const productos = estado.productos.map((producto) => {
+    const salida = salidas.find((item) => item.codigoDeBarras === producto.codigoDeBarras);
+    return salida ? { ...producto, stockActual: producto.stockActual + salida.cantidad } : producto;
+  });
+
+  return guardar({ ...estado, productos });
+}
