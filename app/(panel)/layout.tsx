@@ -4,6 +4,7 @@ import { MenuLateral } from "@/componentes/MenuLateral";
 import { datosDelNegocio } from "@/librerias/datosDelNegocio";
 import { nombresDeRoles, opcionesPorRol, rolTemporal } from "@/librerias/roles";
 import ProtectorDeRuta from "@/componentes/ProtectorDeRuta";
+import CierreAutomatico from "@/componentes/CierreAutomatico";
 
 // Valor temporal: se reemplaza por el usuario real cuando se conecte el inicio de sesión.
 const nombreDeUsuarioTemporal = "Usuario de prueba";
@@ -58,7 +59,8 @@ export default function DisposicionDelPanel({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <BarraSuperior />
+<BarraSuperior />
+<CierreAutomatico />
   <main className="flex-1 p-6">
   <ProtectorDeRuta rol={rolTemporal}>{children}</ProtectorDeRuta>
   </main>
