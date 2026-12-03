@@ -4,6 +4,7 @@ import { useState } from "react";
 import { FacturaImprimible } from "@/componentes/FacturaImprimible";
 import { PanelDePagos } from "@/componentes/PanelDePagos";
 import { descontarExistencias, reponerExistencias, useCatalogo } from "@/librerias/catalogo";
+import { useClientes } from "@/librerias/clientes";
 import { calcularTotales, formatearPesos } from "@/librerias/impuestos";
 import { guardarFactura } from "@/librerias/facturas";
 import { resumirPagos } from "@/librerias/pagos";
@@ -12,6 +13,7 @@ import {
   registrarVentaEnTurno,
   useTurnosDeCaja,
 } from "@/librerias/turnosDeCaja";
+import { nombresDeDocumentos } from "@/tipos/cliente";
 import type { Factura } from "@/tipos/factura";
 import type { LineaDeVenta, Producto } from "@/tipos/producto";
 import type { MedioDePago, Pago } from "@/tipos/pago";
@@ -24,7 +26,10 @@ export default function PaginaVentas() {
   const [aviso, setAviso] = useState("");
   const [errorAlCerrar, setErrorAlCerrar] = useState("");
   const [pagos, setPagos] = useState<Pago[]>([]);
-  const [esMayorDeEdad, setEsMayorDeEdad] = useState(false);
+const [esMayorDeEdad, setEsMayorDeEdad] = useState(false);
+const [idDelCliente, setIdDelCliente] = useState("");
+const clientes = useClientes() ?? [];
+const clienteElegido = clientes.find((cliente) => cliente.id === idDelCliente);
   const [facturaEmitida, setFacturaEmitida] = useState<Factura | null>(null);
 
   const hayCajaAbierta = turnos !== null && buscarTurnoAbierto(turnos) !== undefined;
@@ -176,14 +181,22 @@ export default function PaginaVentas() {
       lineas,
       totales,
       pagos,
-      cambio: resumen.cambio,
+cambio: resumen.cambio,
+            cliente: clienteElegido
+                ? {
+                      tipoDeDocumento: clienteElegido.tipoDeDocumento,
+                      numeroDeDocumento: clienteElegido.numeroDeDocumento,
+                      nombre: clienteElegido.nombre,
+                  }
+                : undefined,
     };
     guardarFactura(factura);
     setErrorAlCerrar("");
     setFacturaEmitida(factura);
     setLineas([]);
     setPagos([]);
-    setEsMayorDeEdad(false);
+setEsMayorDeEdad(false);
+        setIdDelCliente("");
   }
 
   if (facturaEmitida) {
@@ -347,7 +360,30 @@ export default function PaginaVentas() {
         </label>
       </section>
 
-      <PanelDePagos
+<section className="mt-6 rounded-xl border border-borde bg-superficie p-4">
+            <h2 className="text-xl font-bold">Cliente (opcional)</h2>
+            <div className="mt-3 flex flex-col gap-1">
+                <label htmlFor="cliente-de-la-venta" className="font-semibold">
+                    Factura a nombre de
+                </label>
+                <select
+                    id="cliente-de-la-venta"
+                    value={idDelCliente}
+                    onChange={(evento) => setIdDelCliente(evento.target.value)}
+                    className="min-h-12 rounded-lg border border-texto-suave bg-superficie px-3"
+                >
+                    <option value="">Consumidor final</option>
+                    {clientes.map((cliente) => (
+                        <option key={cliente.id} value={cliente.id}>
+                            {cliente.nombre} - {nombresDeDocumentos[cliente.tipoDeDocumento]}{" "}
+                            {cliente.numeroDeDocumento}
+                        </option>
+                    ))}
+                </select>
+            </div>
+        </section>
+
+        <PanelDePagos
         pagos={pagos}
         resumen={resumen}
         total={totales.total}

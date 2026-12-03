@@ -1,6 +1,7 @@
 import { datosDelNegocio } from "@/librerias/datosDelNegocio";
 import { formatearPesos } from "@/librerias/impuestos";
 import type { Factura } from "@/tipos/factura";
+import { nombresDeDocumentos } from "@/tipos/cliente";
 import { nombresDeMedios } from "@/tipos/pago";
 
 export function FacturaImprimible({ factura }: { factura: Factura }) {
@@ -32,7 +33,16 @@ export function FacturaImprimible({ factura }: { factura: Factura }) {
 
       <p className="mt-3">Factura N.° {factura.numero}</p>
       <p>Fecha: {fecha}</p>
-      <p>Cliente: consumidor final</p>
+{factura.cliente ? (
+    <>
+        <p>Cliente: {factura.cliente.nombre}</p>
+        <p>
+            {nombresDeDocumentos[factura.cliente.tipoDeDocumento]} {factura.cliente.numeroDeDocumento}
+        </p>
+    </>
+) : (
+    <p>Cliente: consumidor final</p>
+)}
 
       <ul className="mt-3 border-t border-dashed border-texto-suave pt-2">
         {factura.lineas.map(({ producto, cantidad }) => (
